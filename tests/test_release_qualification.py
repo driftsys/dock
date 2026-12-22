@@ -81,7 +81,8 @@ class QualificationTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 release.promote("1.2.3")
             run.assert_not_called()
-            existing.side_effect = [None, index, None, index, index, index, index]
+            primary, mirror = "sha256:" + "7" * 64, "sha256:" + "8" * 64
+            existing.side_effect = [None, mirror, None, primary, mirror, primary, mirror]
             platforms.side_effect = [valid, valid, valid]
             release.promote("1.2.3")
             self.assertEqual(run.call_count, 3)
@@ -89,8 +90,8 @@ class QualificationTests(unittest.TestCase):
             self.assertEqual(run.call_args_list[0].args, (
                 *release.CREATE, "-t", repo + ":core-1.2.3", repo + "@" + index, repo + "@" + arm_index))
             self.assertEqual([call.args for call in run.call_args_list[1:]], [
-                (*release.CREATE, "-t", registry + ":core", registry + "@" + index)
-                for registry in release.REGISTRIES])
+                (*release.CREATE, "-t", registry + ":core", registry + "@" + verified)
+                for registry, verified in zip(release.REGISTRIES, (primary, mirror))])
 
             existing.side_effect = [index, index, index, index, child]
             platforms.side_effect = [valid] * 4

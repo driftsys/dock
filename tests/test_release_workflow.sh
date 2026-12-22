@@ -59,7 +59,8 @@ STUB
 
 test_candidate_build_precedes_promotion() {
     yq -o=json '.' "$WORKFLOW" | jq -e '
-      def required: (has("if") | not) and (.["continue-on-error"] != true);
+      def required: (has("if") | not) and
+        ((has("continue-on-error") | not) or .["continue-on-error"] == false);
       (.jobs.build | required) and (.jobs.merge | required) and
       ([.jobs.build.steps[], .jobs.merge.steps[]] |
         map(select((.run // .uses) |
