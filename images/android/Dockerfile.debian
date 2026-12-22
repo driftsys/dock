@@ -13,6 +13,16 @@ ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tool
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
+# Google's Linux SDK and NDK binaries need the amd64 loader under emulation.
+# hadolint ignore=DL3008
+RUN if [ "$(dpkg --print-architecture)" = arm64 ]; then \
+      dpkg --add-architecture amd64 \
+      && apt-get update \
+      && apt-get install -y --no-install-recommends \
+          libc6:amd64 libstdc++6:amd64 zlib1g:amd64 libtinfo6:amd64 \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
+
 # Download and install Android command-line tools.
 # The Linux archive bundles an x86-64 launcher. Google distributes the native
 # arm64 launcher separately; both launchers download their current CLI payload.

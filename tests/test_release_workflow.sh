@@ -80,4 +80,8 @@ STUB
     assert "bash '$REPO_DIR/tests/check-image-version.sh' local 0.8.0 core-alpine"
     export FIXTURE_VERSION=dev
     assert_fails "bash '$REPO_DIR/tests/check-image-version.sh' local 0.8.0 core-alpine"
+    export EXPECTED_DOCK_VERSION=0.8.0
+    assert_fails "bash '$REPO_DIR/tests/run.sh' core"
+    export FIXTURE_VERSION=0.8.0
+    assert "bash '$REPO_DIR/tests/run.sh' core"
 }

@@ -62,10 +62,10 @@ STUB
     assert "$install"
     assert "test -e '$TEST_DIR/extracted'"
     rm "$TEST_DIR/extracted"
-    printf '0%.0s' {1..64} > "$TEST_DIR/wrong"
-    echo '  cargo-nextest-1-x86_64-unknown-linux-musl.tar.gz' >> "$TEST_DIR/wrong"
-    tail -1 "$TEST_DIR/checksums" >> "$TEST_DIR/wrong"
-    mv "$TEST_DIR/wrong" "$TEST_DIR/checksums"
-    assert_fails "$install"
-    assert_fails "test -e '$TEST_DIR/extracted'"
+    local corrupt
+    for corrupt in nextest llvm-cov; do
+        sed "/cargo-$corrupt-/s/^$hash/$(printf '%064d' 0)/" "$TEST_DIR/checksums" > "$TEST_DIR/wrong"
+        assert_fails "bash '$REPO_DIR/scripts/install-rust-coverage.sh' 1 2 '$TEST_DIR/wrong'"
+        assert_fails "test -e '$TEST_DIR/extracted'"
+    done
 }

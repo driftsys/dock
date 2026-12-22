@@ -21,7 +21,10 @@ check_tool() {
     local tool="$1" expected="$2"
     shift 2
     local output actual
-    output="$(docker run --rm --pull=never "$image" "$@" 2>&1)"
+    if ! output="$(docker run --rm --pull=never "$image" "$@" 2>&1)"; then
+        echo "$image failed to run $tool: $output" >&2
+        exit 1
+    fi
     if [[ "$output" =~ [0-9]+(\.[0-9]+)+ ]]; then
         actual="${BASH_REMATCH[0]}"
     else

@@ -14,8 +14,9 @@ tools). **Debian only** — inherits the Debian-only constraint from `:jvm`.
 
 Google's installed Linux SDK packages contain x86-64 native executables. Use an
 `amd64` runner for `adb`, `aapt2`, and the other native SDK tools. The `arm64`
-image includes Google's native arm64 Android CLI for SDK management, but native
-SDK execution remains unsupported until compatible binaries are provided.
+image includes Google's native arm64 Android CLI for SDK management and amd64
+runtime libraries. CI registers x86-64 emulation on arm64 runners to exercise
+the SDK tools. Other arm64 hosts also need an emulator for them.
 
 ## Installed tools
 
