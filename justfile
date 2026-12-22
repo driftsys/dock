@@ -14,12 +14,13 @@ test-image image:
 test-core:
     @bash tests/run.sh core
 
-# Check scheduled images and release tag inputs without Docker (requires yq v4)
+# Check scheduled images and release tag inputs with yq v4, Buildx and Python 3.10+
 test-health:
     @bash tests/bash_unit tests/test_health_workflow.sh
     @bash tests/bash_unit tests/test_ci_workflow.sh
     @bash tests/bash_unit tests/test_release_workflow.sh
     @bash tests/bash_unit tests/test_refresh_guards.sh
+    @PYTHONPATH=scripts python3 -B tests/test_release_qualification.py
 
 # Lint: hadolint + shellcheck + prim fmt --check + prim lint
 lint:

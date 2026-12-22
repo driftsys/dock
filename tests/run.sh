@@ -57,8 +57,13 @@ run_image_tests() {
       *-debian) tag="${REGISTRY}:${image}" ;;
       *)        tag="${REGISTRY}:${image}-alpine" ;;
     esac
+    local variant="${tag##*:}"
+    if [[ -n "${2:-}" ]]; then
+        [[ "$2" =~ @sha256:[a-f0-9]{64}$ ]] || return 1
+        tag="$2"
+    fi
     if [[ -n "${EXPECTED_DOCK_VERSION:-}" ]]; then
-        bash "$TESTS_DIR/check-image-version.sh" "$tag" "$EXPECTED_DOCK_VERSION" "${tag##*:}" >&2
+        bash "$TESTS_DIR/check-image-version.sh" "$tag" "$EXPECTED_DOCK_VERSION" "$variant" >&2
     fi
     echo "=== Testing ${tag} ==="
 
@@ -90,7 +95,7 @@ run_image_tests() {
 
 # If an image name is passed, run only that image; otherwise run all.
 if [[ $# -gt 0 ]]; then
-    run_image_tests "$1"
+    run_image_tests "$1" "${2:-}"
 else
     for image in core rust deno glab node lint pages \
                  python-debian prose-debian polyglot-debian; do
