@@ -28,7 +28,7 @@ check_tool() {
         echo "Cannot read $tool version from $output" >&2
         exit 1
     fi
-    if [[ "$actual" != "$expected" ]]; then
+    if [[ -n "$expected" && "$actual" != "$expected" ]]; then
         echo "$image has $tool $actual, expected $expected" >&2
         exit 1
     fi
@@ -52,11 +52,39 @@ case "$family" in
         check_tool cargo-deny 0.22.3 cargo-deny --version
         check_tool cargo-audit 0.22.2 cargo-audit --version
         ;;
-    android-ndk) check_tool cargo-ndk 4.1.2 cargo ndk --version ;;
-    node) check_tool node 24.22.3 node --version ;;
-    lint) check_tool git-std 0.12.2 git-std --version ;;
-    glab) check_tool reviewdog 0.21.3 reviewdog -version ;;
+    android-ndk)
+        check_tool cargo-ndk 4.1.2 cargo ndk --version
+        check_tool cmake 4.1.2 cmake --version
+        jq -e '.tools.ndk == "30.0.16248370"' <<< "$manifest"
+        docker run --rm --pull=never "$image" sh -ec \
+            'grep -Fx "Pkg.Revision = 30.0.16248370" "$ANDROID_NDK_HOME/source.properties"'
+        ;;
+    node)
+        check_tool node 24.22.3 node --version
+        check_tool npm "" npm --version
+        ;;
+    lint)
+        check_tool git-std 0.12.2 git-std --version
+        check_tool prim 0.9.1 prim --version
+        check_tool hadolint 2.15.1 hadolint --version
+        check_tool gitleaks 8.30.1 gitleaks version
+        if [[ "$variant" == lint-debian ]]; then
+            check_tool shfmt 3.14.1 shfmt --version
+        fi
+        ;;
+    glab)
+        check_tool glab 1.120.0 glab version
+        check_tool reviewdog 0.21.3 reviewdog -version
+        ;;
+    pages)
+        check_tool mdbook 0.5.4 mdbook --version
+        check_tool typst 0.15.1 typst --version
+        check_tool lychee 0.24.2 lychee --version
+        check_tool tera 0.5.1 tera --version
+        check_tool mdbook-katex 0.10.0 mdbook-katex --version
+        ;;
     prose)
+        check_tool harper-cli 2.12.0 harper-cli --version
         check_tool vale 3.28.1 vale --version
         check_tool typos 1.52.2 typos --version
         ;;
@@ -66,7 +94,18 @@ case "$family" in
 esac
 case "$family" in
     python|polyglot)
+        check_tool python3 "" python3 --version
+        check_tool pip3 "" pip3 --version
         check_tool uv 0.13.17 uv --version
         check_tool ruff 0.17.8 ruff --version
+        ;;
+esac
+
+case "$family" in
+    android|android-ndk)
+        jq -e '.tools.platform == "37.2" and .tools["build-tools"] == "37.0.0"' <<< "$manifest"
+        docker run --rm --pull=never "$image" sh -ec \
+            'test -f "$ANDROID_HOME/platforms/android-37.2/android.jar"
+             test -x "$ANDROID_HOME/build-tools/37.0.0/aapt2"'
         ;;
 esac

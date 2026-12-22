@@ -8,7 +8,7 @@ test:
 
 # Run tests for a single image (e.g. just test-image core)
 test-image image:
-    @bash tests/run.sh {{image}}
+    @EXPECTED_DOCK_VERSION="${EXPECTED_DOCK_VERSION:-${VERSION:-dev}}" bash tests/run.sh {{image}}
 
 # Shorthand: run tests for the core image only
 test-core:
@@ -19,6 +19,7 @@ test-health:
     @bash tests/bash_unit tests/test_health_workflow.sh
     @bash tests/bash_unit tests/test_ci_workflow.sh
     @bash tests/bash_unit tests/test_release_workflow.sh
+    @bash tests/bash_unit tests/test_refresh_guards.sh
 
 # Lint: hadolint + shellcheck + prim fmt --check + prim lint
 lint:

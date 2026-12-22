@@ -129,12 +129,13 @@ cargo deny --format sarif check > findings/deny.sarif
 
 ## Build arguments
 
-| Argument                 | Default   | Description            |
-| ------------------------ | --------- | ---------------------- |
-| `CLIPPY_SARIF_VERSION`   | `0.8.0`   | Clippy SARIF converter |
-| `SARIF_FMT_VERSION`      | `0.8.0`   | SARIF log formatter    |
-| `CARGO_NEXTEST_VERSION`  | `0.9.154` | Test runner            |
-| `CARGO_LLVM_COV_VERSION` | `0.9.4`   | Coverage driver        |
+| Argument                 | Default             | Description            |
+| ------------------------ | ------------------- | ---------------------- |
+| `RUST_TOOLCHAIN`         | `stable-2026-11-27` | Dated stable compiler  |
+| `CLIPPY_SARIF_VERSION`   | `0.8.0`             | Clippy SARIF converter |
+| `SARIF_FMT_VERSION`      | `0.8.0`             | SARIF log formatter    |
+| `CARGO_NEXTEST_VERSION`  | `0.9.154`           | Test runner            |
+| `CARGO_LLVM_COV_VERSION` | `0.9.4`             | Coverage driver        |
 
 ## Approximate size
 

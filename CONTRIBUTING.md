@@ -48,6 +48,10 @@ just test-health # Check CI, health, and release workflows (requires yq v4)
 just lint        # hadolint + shellcheck + prim formatting and lint
 ```
 
+Run `just test-image core` for a default build to check release metadata and
+tool selections alongside the image suite. Use the Bake version for release
+candidates.
+
 Tests live in `tests/`. Each image has a presence test (binaries exist and are
 on `$PATH`) and a sanity test (tools execute correctly).
 
@@ -55,9 +59,10 @@ on `$PATH`) and a sanity test (tools execute correctly).
 pins production selection with explicit package arguments and checks that help
 describes the supported commands, options, and compatibility limits.
 
-Rust and Debian polyglot build and execute tests on native amd64 and arm64
-runners. Their offline coverage fixture checks passing and failing nextest
-suites, JUnit, Cobertura, LCOV, and summary JSON.
+CI builds each affected variant on its published native architectures. The arm64
+Android jobs use emulation for Google's x86-64 SDK binaries. The Rust and
+polyglot offline coverage fixture checks passing and failing nextest suites,
+JUnit, Cobertura, LCOV, and summary JSON.
 
 The weekly health workflow tests published images. Its matrix uses build target
 names: unsuffixed targets select `-alpine` tags, and `-debian` targets select

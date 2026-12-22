@@ -51,8 +51,8 @@ one reviewed commit per PR. Record exceptions and rerun affected tests.
       supported native target build with local output and caches disabled, run
       just test-image TARGET and run tests/run-coverage.sh for both Rust
       variants and polyglot. Retain the expected failing fixture.
-- [ ] Check all 36 target/platform pairs explicitly. The current PR matrix
-      covers only three arm64 targets. Run remaining native tests separately
-      before release. Record both reviews and refutations against the same SHA.
+- [ ] Check all 36 target/platform pairs explicitly. Run all affected targets on
+      native runners, enabling x86-64 SDK emulation for Android on arm64. Record
+      both reviews and refutations against the same SHA.
 - [ ] After authorized publication verify the versioned indexes and runtime
       evidence from both registries. Hold adoption until all checks pass.

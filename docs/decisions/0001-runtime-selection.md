@@ -18,3 +18,8 @@ Temurin repository. Package repositories rotate patch versions. Requiring old
 package revisions would make routine rebuilds depend on retired packages. Record
 the resolved versions and use the published digest for repeatable deployment. A
 clean rebuild may resolve different distribution packages.
+
+For the December 2026 refresh, retain glab, Prim, Hadolint and Debian shfmt
+until an eligible patch is available. Keep Harper 2 until its major upgrade
+passes compatibility checks. Keep the current pages tools to preserve the tested
+mdBook integration. Alpine shfmt follows the distribution package.
