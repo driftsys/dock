@@ -59,6 +59,12 @@ STUB
 
 test_candidate_build_precedes_promotion() {
     yq -o=json '.' "$WORKFLOW" | jq -e '
+      def required: (has("if") | not) and (.["continue-on-error"] != true);
+      (.jobs.build | required) and (.jobs.merge | required) and
+      ([.jobs.build.steps[], .jobs.merge.steps[]] |
+        map(select((.run // .uses) |
+          test("qualify_release.py|docker buildx bake|actions/(upload|download)-artifact"))) |
+        length == 6 and all(.[]; required)) and
       .concurrency.group == "dock-release" and .concurrency.queue == "max" and
       ([.jobs.build.steps[] | .run // .uses] |
         map(select(test("qualify_release.py (prepare|qualify)|docker buildx bake|actions/upload-artifact"))) |

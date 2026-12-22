@@ -32,6 +32,12 @@ class QualificationTests(unittest.TestCase):
                 self.assertIn(f"android-{api}", groups["android-debian"])
                 self.assertIn("android-ndk-30", groups["android-ndk-debian"])
 
+    def test_duplicate_alias_rejected(self):
+        tags = [repo + ":core" + suffix for repo in release.REGISTRIES for suffix in ("", "-1.2.3")]
+        with patch.object(release, "bake", return_value={"core": {"tags": tags}, "other": {"tags": tags}}):
+            with self.assertRaisesRegex(RuntimeError, "conflicting aliases"):
+                release.aliases("1.2.3")
+
     def test_platform_mismatch(self):
         expected = {"amd64": "sha256:" + "1" * 64}
         for actual in ({}, {"arm64": expected["amd64"]}, {"amd64": "sha256:" + "2" * 64}):
@@ -82,9 +88,9 @@ class QualificationTests(unittest.TestCase):
             repo = release.REGISTRIES[0]
             self.assertEqual(run.call_args_list[0].args, (
                 *release.CREATE, "-t", repo + ":core-1.2.3", repo + "@" + index, repo + "@" + arm_index))
-            for call in run.call_args_list[1:]:
-                self.assertTrue(call.args[-2].endswith(":core"))
-                self.assertTrue(call.args[-1].endswith("@" + index))
+            self.assertEqual([call.args for call in run.call_args_list[1:]], [
+                (*release.CREATE, "-t", registry + ":core", registry + "@" + index)
+                for registry in release.REGISTRIES])
 
             existing.side_effect = [index, index, index, index, child]
             platforms.side_effect = [valid] * 4
@@ -92,14 +98,17 @@ class QualificationTests(unittest.TestCase):
                 release.promote("1.2.3")
 
     def test_candidate_suffix_required_before_push(self):
-        targets = {str(i): {"tags": ["repo:public"], "platforms": ["linux/amd64"]}
+        targets = {str(i): {"tags": ["repo:test-candidate-1-2-amd64"], "platforms": ["linux/amd64"]}
                    for i in range(20)}
+        targets["19"]["tags"].append("repo:public")
         with patch.object(release, "output", side_effect=lambda *args, **kwargs: release.json.dumps(dict(target=targets))):
             with self.assertRaisesRegex(RuntimeError, "Unexpected candidate tag"):
                 release.bake("1.2.3", "amd64", "-candidate-1-2-amd64")
 
-            for target in targets.values():
-                target["tags"] = ["repo:test-candidate-1-2-amd64"]
+            targets["19"]["tags"].clear()
+            with self.assertRaisesRegex(RuntimeError, "Unexpected candidate tag"):
+                release.bake("1.2.3", "amd64", "-candidate-1-2-amd64")
+            targets["19"]["tags"] = ["repo:test-candidate-1-2-amd64"]
             targets["1"]["platforms"] = ["linux/arm64"]
             with self.assertRaisesRegex(RuntimeError, "Wrong platform"):
                 release.bake("1.2.3", "amd64", "-candidate-1-2-amd64")
@@ -120,9 +129,13 @@ class QualificationTests(unittest.TestCase):
               patch.object(release, "run") as run,
               patch.object(release, "suites") as suites,
               patch.object(release.Path, "write_text", autospec=True) as write):
-            platforms.side_effect = [native, {"amd64": (index, attestation)}]
+            platforms.side_effect = [dict(native, arm64=(index, attestation))]
             with self.assertRaisesRegex(RuntimeError, "Platform mismatch"):
                 release.qualify("1.2.3", "amd64")
+            for mismatch in ((index, attestation), (child, index)):
+                platforms.side_effect = [native, {"amd64": mismatch}]
+                with self.assertRaisesRegex(RuntimeError, "Platform mismatch"):
+                    release.qualify("1.2.3", "amd64")
             run.assert_not_called()
             platforms.side_effect = [native] * 4
             with self.assertRaisesRegex(RuntimeError, "Source mismatch"):
@@ -130,7 +143,8 @@ class QualificationTests(unittest.TestCase):
             suites.assert_not_called()
             write.assert_not_called()
             release.qualify("1.2.3", "amd64")
-            self.assertEqual(platforms.call_args.args[0], release.REGISTRIES[1] + "@" + index)
+            self.assertEqual([call.args[0] for call in platforms.call_args_list[-2:]], [
+                "ghcr.io/driftsys/dock@" + index, "docker.io/driftsys/dock@" + index])
             run.assert_any_call("docker", "pull", "--platform", "linux/amd64", ref)
             self.assertEqual(inspect.call_args.args[-1], ref)
             suites.assert_called_once_with("core", ref, "1.2.3")
@@ -140,23 +154,28 @@ class QualificationTests(unittest.TestCase):
                     "index": index, "child": child, "attestation": attestation}}})
 
     def test_newer_tag_stops_aliases_after_version_verification(self):
-        first, second, proof, index = ["sha256:" + letter * 64 for letter in "abcd"]
-        def artifact(child):
+        first, second, proof, index, arm_index = ["sha256:" + letter * 64 for letter in "abcde"]
+
+        def artifact(child, source):
             return release.json.dumps(dict(version="1.2.3", revision="head",
-                targets={"core": dict(index=index, child=child, attestation=proof)}))
+                targets={"core": dict(index=source, child=child, attestation=proof)}))
 
         valid = {"amd64": (first, proof), "arm64": (second, proof)}
+        records = [artifact(first, index), artifact(second, arm_index)]
         with (patch.dict(os.environ, GITHUB_SHA="head"),
               patch.object(release, "check_latest", side_effect=[None, RuntimeError("stale")]),
               patch.object(release, "aliases", return_value={"core": ["core"]}),
-              patch.object(release.Path, "read_text", side_effect=[artifact(first), artifact(second)]),
-              patch.object(release, "existing", return_value=index),
+              patch.object(release.Path, "read_text", side_effect=records),
+              patch.object(release, "existing", side_effect=[None, None, None, index, None, arm_index]),
               patch.object(release, "platforms", return_value=valid) as platforms,
               patch.object(release, "run") as run):
             with self.assertRaisesRegex(RuntimeError, "stale"):
                 release.promote("1.2.3")
-            self.assertGreaterEqual(platforms.call_count, 2)
-            run.assert_not_called()
+            self.assertEqual([call.args for call in run.call_args_list], [
+                (*release.CREATE, "-t", repo + ":core-1.2.3", repo + "@" + index, repo + "@" + arm_index)
+                for repo in release.REGISTRIES])
+            self.assertEqual([call.args[0] for call in platforms.call_args_list], [
+                release.REGISTRIES[0] + "@" + index, release.REGISTRIES[1] + "@" + arm_index])
 
     def test_artifact_mismatch_blocks_writes(self):
         digest = "sha256:" + "1" * 64
