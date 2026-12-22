@@ -26,7 +26,7 @@ variable "PLATFORMS" {
 }
 
 variable "DENO_VERSION" {
-  default = "2.9.3"
+  default = "2.9.9"
 }
 
 variable "ANDROID_PLATFORM_VERSION" {
@@ -74,6 +74,7 @@ function "img_tags" {
 
 target "_common" {
   platforms = [PLATFORMS]
+  args = { VERSION = VERSION }
   labels = {
     "org.opencontainers.image.source"   = "https://github.com/driftsys/dock"
     "org.opencontainers.image.revision" = ""

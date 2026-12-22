@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-ARG UV_VERSION=0.12.22
-ARG RUFF_VERSION=0.16.10
+ARG UV_VERSION=0.13.17
+ARG RUFF_VERSION=0.17.8
 
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-bin
 FROM ghcr.io/astral-sh/ruff:${RUFF_VERSION} AS ruff-bin

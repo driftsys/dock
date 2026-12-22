@@ -59,6 +59,10 @@ Releases follow [Semantic Versioning](https://semver.org):
 
 ## Runtime pinning
 
+See the [runtime selection decision](decisions/0001-runtime-selection.md). Bake
+passes VERSION to each Dockerfile and its OCI label. Local builds default to
+dev. Release tags supply the version without the leading v.
+
 Runtime versions are recorded in `/etc/dock/manifest.json` inside each image —
 not in the image tag. Inspect them with:
 
@@ -83,7 +87,7 @@ release workflow collects each image's manifest into one table.
 To pin a specific runtime version, use the `--build-arg` override at build time
 (see [extending.md](extending.md)).
 
-Node.js is pinned to 24.21.0 in both variants and copied from the official
+Node.js is pinned to 24.22.3 in both variants and copied from the official
 Node.js images, including bundled npm. Distribution packages lag this LTS patch
 release. Override `NODE_VERSION` to select another compatible LTS patch.
 

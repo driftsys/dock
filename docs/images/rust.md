@@ -50,13 +50,13 @@ jobs:
 
 ## Tests and coverage
 
-Both variants include cargo-nextest **0.9.146**, cargo-llvm-cov **0.9.1**, and
+Both variants include cargo-nextest **0.9.154**, cargo-llvm-cov **0.9.4**, and
 `llvm-tools-preview` from the active stable Rust toolchain. They use upstream
 binaries for `x86_64` and `aarch64`, matching each variant's libc. Downloads are
 verified against the SHA-256 hashes in `scripts/rust-coverage.sha256`. Updating
 the tool version build arguments also requires updating these hashes.
 
-The tested combination is Rust **1.99.0** with LLVM **23.1.1**. LLVM coverage
+The default toolchain is **stable-2026-11-27** (Rust **1.100.1**). LLVM coverage
 must use tools compatible with the compiler that produced the instrumentation.
 If you select another toolchain, install its `llvm-tools-preview` component when
 building your derived image. The bundled tools need no installation in CI jobs.
@@ -133,8 +133,8 @@ cargo deny --format sarif check > findings/deny.sarif
 | ------------------------ | --------- | ---------------------- |
 | `CLIPPY_SARIF_VERSION`   | `0.8.0`   | Clippy SARIF converter |
 | `SARIF_FMT_VERSION`      | `0.8.0`   | SARIF log formatter    |
-| `CARGO_NEXTEST_VERSION`  | `0.9.146` | Test runner            |
-| `CARGO_LLVM_COV_VERSION` | `0.9.1`   | Coverage driver        |
+| `CARGO_NEXTEST_VERSION`  | `0.9.154` | Test runner            |
+| `CARGO_LLVM_COV_VERSION` | `0.9.4`   | Coverage driver        |
 
 ## Approximate size
 

@@ -7,6 +7,7 @@
 - [Getting Started](getting-started.md)
 - [Extending Images](extending.md)
 - [Versioning Strategy](versioning.md)
+- [Runtime selection](decisions/0001-runtime-selection.md)
 
 # Image Reference
 

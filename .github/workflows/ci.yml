@@ -230,12 +230,24 @@ jobs:
 
       - name: Build image
         uses: docker/bake-action@v7
+        env:
+          VERSION: 0.0.0-ci
         with:
           targets: ${{ matrix.image }}
           set: |
             *.platform=${{ matrix.platform }}
             *.cache-from=
             *.cache-to=
+
+      - name: Check image version
+        env:
+          TARGET: ${{ matrix.image }}
+        run: |
+          case "$TARGET" in
+            *-debian) variant="$TARGET" ;;
+            *) variant="$TARGET-alpine" ;;
+          esac
+          bash tests/check-image-version.sh "ghcr.io/driftsys/dock:$variant" 0.0.0-ci "$variant"
 
       - name: Run tests
         run: |

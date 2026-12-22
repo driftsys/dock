@@ -50,14 +50,14 @@ jobs:
 
 ## Build arguments
 
-| Argument                   | Default   | Description                 |
-| -------------------------- | --------- | --------------------------- |
-| `GIT_STD_VERSION`          | `0.11.19` | git-std release to install  |
-| `GITLEAKS_VERSION`         | `8.30.1`  | gitleaks release to install |
-| `HADOLINT_VERSION`         | `2.15.1`  | hadolint release to install |
-| `PRIM_VERSION`             | `0.9.1`   | prim release to install     |
-| `SHELLCHECK_SARIF_VERSION` | `0.8.0`   | ShellCheck SARIF converter  |
-| `SHFMT_VERSION`            | `3.14.1`  | shfmt release to install    |
+| Argument                   | Default  | Description                 |
+| -------------------------- | -------- | --------------------------- |
+| `GIT_STD_VERSION`          | `0.12.2` | git-std release to install  |
+| `GITLEAKS_VERSION`         | `8.30.1` | gitleaks release to install |
+| `HADOLINT_VERSION`         | `2.15.1` | hadolint release to install |
+| `PRIM_VERSION`             | `0.9.1`  | prim release to install     |
+| `SHELLCHECK_SARIF_VERSION` | `0.8.0`  | ShellCheck SARIF converter  |
+| `SHFMT_VERSION`            | `3.14.1` | shfmt release to install    |
 
 ## SARIF artifacts
 

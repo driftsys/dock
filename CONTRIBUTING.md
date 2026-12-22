@@ -66,7 +66,9 @@ and test runner must select the same tag.
 
 `just test-health` checks that every scheduled target is accepted by the runner
 and that the workflow pulls the tag the runner tests. It uses Docker recorders
-and requires [mikefarah/yq v4][yq]. CI runs this check without building images.
+and requires [mikefarah/yq v4][yq]. The release argument test also uses Docker
+Buildx to resolve the Bake configuration without building images. CI runs this
+check without building images.
 
 [yq]: https://github.com/mikefarah/yq
 

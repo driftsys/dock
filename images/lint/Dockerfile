@@ -24,7 +24,7 @@ SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 # ---------------------------------------------------------------------------
 # Tool versions (pinned for reproducibility)
 # ---------------------------------------------------------------------------
-ARG GIT_STD_VERSION=0.11.19
+ARG GIT_STD_VERSION=0.12.2
 ARG GITLEAKS_VERSION=8.30.1
 ARG HADOLINT_VERSION=2.15.1
 ARG PRIM_VERSION=0.9.1
