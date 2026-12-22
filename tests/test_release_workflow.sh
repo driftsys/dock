@@ -59,6 +59,17 @@ STUB
 
 test_candidate_build_precedes_promotion() {
     yq -o=json '.' "$WORKFLOW" | jq -e '
+      .concurrency.group == "dock-release" and .concurrency.queue == "max" and
+      ([.jobs.build.steps[] | .run // .uses] |
+        map(select(test("qualify_release.py (prepare|qualify)|docker buildx bake|actions/upload-artifact"))) |
+        length == 4 and (.[0] | contains("prepare")) and (.[1] | contains("docker buildx bake")) and
+        (.[2] | contains("qualify_release.py qualify")) and (.[3] | contains("upload-artifact"))) and
+      (.jobs.merge.steps | any(.run // "" | contains("qualify_release.py promote"))) and
+      (.jobs.build.steps | any((.uses // "" | startswith("actions/upload-artifact@")) and
+        (.with.name | startswith("accepted-")) and (.with.overwrite != true) and
+        .with["if-no-files-found"] == "error")) and
+      (.jobs.merge.steps | any((.uses // "" | startswith("actions/download-artifact@")) and
+        .with.pattern == "accepted-*" and .with["merge-multiple"] == true)) and
       .jobs.merge.needs == "build" and
       .jobs["release-notes"].needs == "merge" and
       (.jobs.build.env.PLATFORM_SUFFIX | startswith("-candidate-")) and
@@ -66,4 +77,32 @@ test_candidate_build_precedes_promotion() {
         (.run | contains("--push --pull --no-cache")) and
         (.run | contains("--metadata-file bake-metadata.json")))
     '
+}
+
+test_digest_override_reaches_metadata_and_suite() {
+    cat > "$TEST_DIR/docker" <<'STUB'
+#!/usr/bin/env bash
+case " $* " in
+    *" $REF "*) ;;
+    *) exit 1 ;;
+esac
+case "$*" in
+    "image inspect "*) echo '0.8.0' ;;
+    *"cat /etc/dock/manifest.json") echo '{"image":"core","version":"0.8.0","tools":{"yq":"4.55.1"}}' ;;
+    *"yq --version") echo "4.55.1"; exit "$TOOL_STATUS" ;;
+    *"bash /tests/bash_unit /tests/test_core.sh") touch "$SUITE" ;;
+    *) exit 1 ;;
+esac
+STUB
+    chmod +x "$TEST_DIR/docker"
+    export PATH="$TEST_DIR:$PATH" EXPECTED_DOCK_VERSION=0.8.0 TOOL_STATUS=0
+    export SUITE="$TEST_DIR/suite"
+    REF="example.invalid/dock@sha256:$(printf '%064d' 1)"
+    export REF
+    assert "bash '$REPO_DIR/tests/run.sh' core-debian '$REF'"
+    assert "test -e '$SUITE'"
+    rm -f "$SUITE"
+    export TOOL_STATUS=1
+    assert_fails "bash '$REPO_DIR/tests/run.sh' core-debian '$REF'"
+    assert "test ! -e '$SUITE'"
 }

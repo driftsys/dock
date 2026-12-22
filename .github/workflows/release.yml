@@ -105,7 +105,7 @@ jobs:
           if-no-files-found: error
 
   # ------------------------------------------------------------------
-  # Phase 2 — merge per-arch tags into multi-arch manifests
+  # Phase 2 — merge accepted digests and promote verified indexes
   # ------------------------------------------------------------------
   merge:
     name: Merge multi-arch manifests

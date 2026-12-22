@@ -48,24 +48,30 @@ class QualificationTests(unittest.TestCase):
 
 
     def test_partial_retry_promotes_only_after_all_indexes_match(self):
-        child = "sha256:" + "1" * 64
-        index = "sha256:" + "2" * 64
-        record = {"version": "1.2.3", "revision": "head",
-                  "targets": {"core": {"index": index, "child": child, "attestation": index}}}
+        child, index, proof, arm, arm_index, arm_proof = ["sha256:" + letter * 64 for letter in "abcdef"]
+        records = {
+            "accepted-amd64.json": dict(index=index, child=child, attestation=proof),
+            "accepted-arm64.json": dict(index=arm_index, child=arm, attestation=arm_proof),
+        }
+
+        def read(path):
+            return release.json.dumps(dict(version="1.2.3", revision="head",
+                                           targets={"core": records[path.name]}))
+
         with (patch.dict(os.environ, GITHUB_SHA="head"),
               patch.object(release, "check_latest"),
               patch.object(release, "aliases", return_value={"core": ["core"]}),
-              patch.object(release.Path, "read_text", return_value=release.json.dumps(record)),
+              patch.object(release.Path, "read_text", autospec=True, side_effect=read),
               patch.object(release, "existing", return_value=index) as existing,
               patch.object(release, "platforms") as platforms,
               patch.object(release, "run") as run):
-            valid = {"amd64": (child, index), "arm64": (child, index)}
+            valid = {"amd64": (child, proof), "arm64": (arm, arm_proof)}
             platforms.side_effect = [valid, {"amd64": child}]
             with self.assertRaises(RuntimeError):
                 release.promote("1.2.3")
             run.assert_not_called()
             existing.side_effect = [None, index]
-            platforms.side_effect = [dict(valid, arm64=(child, child))]
+            platforms.side_effect = [dict(valid, arm64=(arm, proof))]
             with self.assertRaises(RuntimeError):
                 release.promote("1.2.3")
             run.assert_not_called()
@@ -73,7 +79,9 @@ class QualificationTests(unittest.TestCase):
             platforms.side_effect = [valid, valid, valid]
             release.promote("1.2.3")
             self.assertEqual(run.call_count, 3)
-            self.assertTrue(run.call_args_list[0].args[-3].endswith(":core-1.2.3"))
+            repo = release.REGISTRIES[0]
+            self.assertEqual(run.call_args_list[0].args, (
+                *release.CREATE, "-t", repo + ":core-1.2.3", repo + "@" + index, repo + "@" + arm_index))
             for call in run.call_args_list[1:]:
                 self.assertTrue(call.args[-2].endswith(":core"))
                 self.assertTrue(call.args[-1].endswith("@" + index))
@@ -83,17 +91,91 @@ class QualificationTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Promotion failed"):
                 release.promote("1.2.3")
 
+    def test_candidate_suffix_required_before_push(self):
+        targets = {str(i): {"tags": ["repo:public"], "platforms": ["linux/amd64"]}
+                   for i in range(20)}
+        with patch.object(release, "output", side_effect=lambda *args, **kwargs: release.json.dumps(dict(target=targets))):
+            with self.assertRaisesRegex(RuntimeError, "Unexpected candidate tag"):
+                release.bake("1.2.3", "amd64", "-candidate-1-2-amd64")
+
+            for target in targets.values():
+                target["tags"] = ["repo:test-candidate-1-2-amd64"]
+            targets["1"]["platforms"] = ["linux/arm64"]
+            with self.assertRaisesRegex(RuntimeError, "Wrong platform"):
+                release.bake("1.2.3", "amd64", "-candidate-1-2-amd64")
+            del targets["1"]
+            with self.assertRaisesRegex(RuntimeError, "Unexpected Bake target count"):
+                release.bake("1.2.3", "amd64", "-candidate-1-2-amd64")
+
+    def test_qualify_binds_mirror_revision_and_suites_to_child(self):
+        index, child, attestation = ["sha256:" + letter * 64 for letter in "abc"]
+        metadata = release.json.dumps({"core": {"containerimage.digest": index}})
+        native = {"amd64": (child, attestation)}
+        ref = release.REGISTRIES[0] + "@" + child
+        with (patch.dict(os.environ, GITHUB_SHA="head", PLATFORM_SUFFIX="-candidate-1-2-amd64"),
+              patch.object(release, "bake", return_value={"core": {}}),
+              patch.object(release.Path, "read_text", return_value=metadata),
+              patch.object(release, "platforms") as platforms,
+              patch.object(release, "output", side_effect=["old", "head"]) as inspect,
+              patch.object(release, "run") as run,
+              patch.object(release, "suites") as suites,
+              patch.object(release.Path, "write_text", autospec=True) as write):
+            platforms.side_effect = [native, {"amd64": (index, attestation)}]
+            with self.assertRaisesRegex(RuntimeError, "Platform mismatch"):
+                release.qualify("1.2.3", "amd64")
+            run.assert_not_called()
+            platforms.side_effect = [native] * 4
+            with self.assertRaisesRegex(RuntimeError, "Source mismatch"):
+                release.qualify("1.2.3", "amd64")
+            suites.assert_not_called()
+            write.assert_not_called()
+            release.qualify("1.2.3", "amd64")
+            self.assertEqual(platforms.call_args.args[0], release.REGISTRIES[1] + "@" + index)
+            run.assert_any_call("docker", "pull", "--platform", "linux/amd64", ref)
+            self.assertEqual(inspect.call_args.args[-1], ref)
+            suites.assert_called_once_with("core", ref, "1.2.3")
+            self.assertEqual(str(write.call_args.args[0]), "accepted-amd64.json")
+            self.assertEqual(release.json.loads(write.call_args.args[1]), {
+                "version": "1.2.3", "revision": "head", "targets": {"core": {
+                    "index": index, "child": child, "attestation": attestation}}})
+
+    def test_newer_tag_stops_aliases_after_version_verification(self):
+        first, second, proof, index = ["sha256:" + letter * 64 for letter in "abcd"]
+        def artifact(child):
+            return release.json.dumps(dict(version="1.2.3", revision="head",
+                targets={"core": dict(index=index, child=child, attestation=proof)}))
+
+        valid = {"amd64": (first, proof), "arm64": (second, proof)}
+        with (patch.dict(os.environ, GITHUB_SHA="head"),
+              patch.object(release, "check_latest", side_effect=[None, RuntimeError("stale")]),
+              patch.object(release, "aliases", return_value={"core": ["core"]}),
+              patch.object(release.Path, "read_text", side_effect=[artifact(first), artifact(second)]),
+              patch.object(release, "existing", return_value=index),
+              patch.object(release, "platforms", return_value=valid) as platforms,
+              patch.object(release, "run") as run):
+            with self.assertRaisesRegex(RuntimeError, "stale"):
+                release.promote("1.2.3")
+            self.assertGreaterEqual(platforms.call_count, 2)
+            run.assert_not_called()
+
     def test_artifact_mismatch_blocks_writes(self):
-        for version, revision in (("1.0.0", "head"), ("1.2.3", "old"), ("1.2.3", "head")):
-            data = dict(version=version, revision=revision, targets={})
-            with (patch.dict(os.environ, GITHUB_SHA="head"),
-                  patch.object(release, "check_latest"),
-                  patch.object(release, "aliases", return_value={"core": ["core"]}),
-                  patch.object(release.Path, "read_text", return_value=release.json.dumps(data)),
-                  patch.object(release, "run") as run):
-                with self.assertRaises(RuntimeError):
-                    release.promote("1.2.3")
-                run.assert_not_called()
+        digest = "sha256:" + "1" * 64
+        targets = {"core": dict(index=digest, child=digest, attestation=digest)}
+        valid = dict(version="1.2.3", revision="head", targets=targets)
+        for arch in ("amd64", "arm64"):
+            for change in (dict(version="1.0.0"), dict(revision="old"), dict(targets={})):
+                bad = dict(valid, **change)
+                expected = f"Incomplete {arch}" if "targets" in change else "Unexpected qualification artifact"
+                records = [bad, valid] if arch == "amd64" else [valid, bad]
+                with (patch.dict(os.environ, GITHUB_SHA="head"),
+                      patch.object(release, "check_latest"),
+                      patch.object(release, "aliases", return_value={"core": ["core"]}),
+                      patch.object(release.Path, "read_text", side_effect=list(map(release.json.dumps, records))),
+                      patch.object(release, "existing", side_effect=AssertionError("unexpected registry access")),
+                      patch.object(release, "run") as run):
+                    with self.assertRaisesRegex(RuntimeError, expected):
+                        release.promote("1.2.3")
+                    run.assert_not_called()
 
     def test_registry_absence_requires_explicit_response(self):
         with patch.object(release.subprocess, "run") as run:
@@ -152,7 +234,7 @@ class QualificationTests(unittest.TestCase):
               patch.object(release, "output", return_value="head"),
               patch.object(release, "run"),
               patch.object(release, "suites", side_effect=RuntimeError("test failed")),
-              patch.object(release.Path, "write_text") as write):
+              patch.object(release.Path, "write_text", autospec=True) as write):
             with self.assertRaisesRegex(RuntimeError, "test failed"):
                 release.qualify("1.2.3", "amd64")
             write.assert_not_called()
