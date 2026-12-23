@@ -122,9 +122,25 @@ be a minor version bump with advance notice in the changelog.
 
 ## Rebuild strategy
 
-Images are rebuilt on every release tag (`v*`). The OS base (`alpine:3.24`,
-`debian:trixie-slim`) is resolved at build time. All installed packages reflect
-the state of the package index at release time.
+Images are rebuilt on stable release tags (`vMAJOR.MINOR.PATCH`). The OS base
+(`alpine:3.24`, `debian:trixie-slim`) is resolved at build time. All installed
+packages reflect the state of the package index at release time.
 
 Security patches to the base OS are incorporated by cutting a new release.
 Dependabot is configured to notify when referenced base images have known CVEs.
+
+## Release qualification
+
+The release workflow accepts stable vMAJOR.MINOR.PATCH tags. It checks the
+highest stable tag on origin before building and before promoting aliases. Each
+native runner builds a fresh graph for its architecture with a unique candidate
+suffix. The runners check both registries and run the suites by digest. The
+accepted-amd64 and accepted-arm64 artifacts record the source revision and the
+tested indexes and platform digests.
+
+The merge job verifies all versioned indexes before promoting floating tags. If
+a promotion fails, rerun failed jobs in the original run to reuse the accepted
+artifacts. Matching versioned images are reused. Investigate any conflicting
+version tag and cut a new version for a different build. Registry updates are
+sequential, so an interrupted promotion can leave a mixture of old and new
+aliases. Consumers can use their last verified digest throughout recovery.

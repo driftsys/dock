@@ -4,6 +4,10 @@ on:
   push:
     tags: ["v*"]
 
+concurrency:
+  group: dock-release
+  queue: max
+
 permissions:
   contents: read
   packages: write
@@ -34,8 +38,18 @@ jobs:
               multiarch
               debian
     runs-on: ${{ matrix.runner }}
+    env:
+      PLATFORM_SUFFIX: -candidate-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
+      PLATFORMS: ${{ matrix.platform }}
+      ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Enable x86-64 Android SDK tools
+        if: matrix.arch == 'arm64'
+        uses: docker/setup-qemu-action@v4.4.0
+        with:
+          platforms: amd64
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -57,21 +71,41 @@ jobs:
         id: version
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
-      - name: Build and push per-arch images
-        uses: docker/bake-action@v7
+      - name: Validate release and candidate tags
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          PLATFORMS: ${{ matrix.platform }}
-          PLATFORM_SUFFIX: -${{ matrix.arch }}
+        run: python3 scripts/qualify_release.py prepare "$ARCH"
+
+      - name: Build and push per-arch images
+        id: bake
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TARGETS: ${{ matrix.targets }}
+          CREATED: ${{ github.event.repository.updated_at }}
+        run: |
+          mapfile -t targets <<< "$TARGETS"
+          docker buildx bake --push --pull --no-cache --provenance=mode=min \
+            --metadata-file bake-metadata.json \
+            --set '*.cache-from=' --set '*.cache-to=' \
+            --set "*.labels.org.opencontainers.image.revision=$GITHUB_SHA" \
+            --set "*.labels.org.opencontainers.image.created=$CREATED" "${targets[@]}"
+
+      - name: Free the build cache before pulling candidates
+        run: docker buildx prune --all --force
+
+      - name: Test release candidates by digest
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 scripts/qualify_release.py qualify "$ARCH"
+
+      - uses: actions/upload-artifact@v7
         with:
-          targets: ${{ matrix.targets }}
-          push: true
-          set: |
-            *.labels.org.opencontainers.image.revision=${{ github.sha }}
-            *.labels.org.opencontainers.image.created=${{ github.event.repository.updated_at }}
+          name: accepted-${{ matrix.arch }}
+          path: accepted-${{ matrix.arch }}.json
+          if-no-files-found: error
 
   # ------------------------------------------------------------------
-  # Phase 2 — merge per-arch tags into multi-arch manifests
+  # Phase 2 — merge accepted digests and promote verified indexes
   # ------------------------------------------------------------------
   merge:
     name: Merge multi-arch manifests
@@ -97,63 +131,15 @@ jobs:
         id: version
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
-      - name: Resolve Android API level
-        id: android
-        run: |
-          api=$(grep -A1 'variable "ANDROID_PLATFORM_VERSION"' docker-bake.hcl \
-            | grep default | sed 's/.*"\([0-9][0-9.]*\)".*/\1/')
-          echo "api=${api}" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: accepted-*
+          merge-multiple: true
 
-      - name: Resolve Android NDK version
-        id: ndk
-        run: |
-          ndk=$(grep -A1 'variable "ANDROID_NDK_VERSION"' docker-bake.hcl \
-            | grep default | sed 's/.*"\([0-9]*\)".*/\1/')
-          echo "ndk=${ndk}" >> "$GITHUB_OUTPUT"
-
-      - name: Create multi-arch manifests
+      - name: Verify versioned indexes and promote aliases
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          # Bare tags (:core, :rust, …) are pushed by whichever variant is the
-          # recommended default (see docker-bake.hcl img_tags), so they appear
-          # here as their own basenames alongside the -alpine / -debian tags.
-          images=(
-            core core-alpine core-debian
-            rust rust-alpine rust-debian
-            deno deno-alpine deno-debian
-            glab glab-alpine glab-debian
-            node node-alpine node-debian
-            python python-debian
-            polyglot polyglot-debian
-            prose prose-debian
-            jvm jvm-debian
-            android android-debian
-            android-${{ steps.android.outputs.api }} android-${{ steps.android.outputs.api }}-debian
-            android-ndk android-ndk-debian
-            android-ndk-${{ steps.ndk.outputs.ndk }} android-ndk-${{ steps.ndk.outputs.ndk }}-debian
-          )
-
-          # lint and pages (bare, -alpine, and -debian) are amd64-only; retag
-          # the amd64 build directly instead of merging a multi-arch manifest.
-          for img in lint lint-alpine lint-debian pages pages-alpine pages-debian; do
-            for registry in "$REGISTRY" "$REGISTRY_DH"; do
-              docker buildx imagetools create \
-                -t "${registry}:${img}-${VERSION}" \
-                -t "${registry}:${img}" \
-                "${registry}:${img}-${VERSION}-amd64"
-            done
-          done
-
-          for img in "${images[@]}"; do
-            for registry in "$REGISTRY" "$REGISTRY_DH"; do
-              docker buildx imagetools create \
-                -t "${registry}:${img}-${VERSION}" \
-                -t "${registry}:${img}" \
-                "${registry}:${img}-${VERSION}-amd64" \
-                "${registry}:${img}-${VERSION}-arm64"
-            done
-          done
+        run: python3 scripts/qualify_release.py promote
 
   # ------------------------------------------------------------------
   # Phase 3 — publish a GitHub Release with each image's tool versions
