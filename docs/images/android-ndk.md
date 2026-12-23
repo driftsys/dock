@@ -20,7 +20,7 @@ Includes everything from `:android` plus:
 | NDK       | 30 (LTS) | C/C++ cross-compilation |
 | CMake     | 4.1.2    | Native build system     |
 | Rust      | stable   | Systems language        |
-| cargo-ndk | latest   | Rust→Android helper     |
+| cargo-ndk | 4.1.2    | Rust→Android helper     |
 | clippy    | stable   | Rust linter             |
 | rustfmt   | stable   | Rust formatter          |
 
@@ -45,6 +45,8 @@ All 4 Android ABIs are pre-installed:
 | `CARGO_HOME`        | `/usr/local/cargo`                   |
 | `RUSTUP_HOME`       | `/usr/local/rustup`                  |
 | `CARGO_HTTP_CAINFO` | `/etc/ssl/certs/ca-certificates.crt` |
+
+The RUST_TOOLCHAIN build argument defaults to `stable-2026-11-27`.
 
 ## Pinning to an NDK version
 

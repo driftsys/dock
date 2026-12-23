@@ -4,7 +4,7 @@ FROM dock-core
 
 ARG VERSION=dev
 # Deno release to install — keep in sync with images/deno/Dockerfile
-ARG DENO_VERSION=2.9.3
+ARG DENO_VERSION=2.9.9
 # Install the official LTS binary; GitHub versioned releases use stable.
 RUN DPKG_ARCH="$(dpkg --print-architecture)" && \
     case "$DPKG_ARCH" in \

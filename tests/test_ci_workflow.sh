@@ -95,3 +95,18 @@ test_ci_runs_image_checks_when_utility_changes() {
     matrix="$(sed -n 's/^matrix=//p' "$GITHUB_OUTPUT")"
     assert "jq -e '.include | any(.image == \"deno\") and any(.image == \"deno-debian\") and any(.image == \"glab\") and any(.image == \"glab-debian\")' <<< \"\$matrix\""
 }
+
+test_ci_covers_every_published_platform() {
+    assert 'run_detection docker-bake.hcl'
+    local matrix targets
+    matrix="$(sed -n 's/^matrix=//p' "$GITHUB_OUTPUT")"
+    targets="$(docker buildx bake -f "$REPO_DIR/docker-bake.hcl" --print)" || return 1
+    jq -e --argjson targets "$targets" '
+        (.include | length == 36) and
+        ([.include[] | [.image,.platform,.runner]] | sort) ==
+        ([$targets.target | keys[] as $name |
+            [$name,"linux/amd64","ubuntu-latest"],
+            (if (["lint","pages","lint-debian","pages-debian"]|index($name)) == null
+             then [$name,"linux/arm64","ubuntu-24.04-arm"] else empty end)] | sort)
+    ' <<< "$matrix"
+}

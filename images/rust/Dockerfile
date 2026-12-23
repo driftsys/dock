@@ -3,10 +3,11 @@
 FROM dock-core
 
 ARG VERSION=dev
+ARG RUST_TOOLCHAIN=stable-2026-11-27
 ARG CLIPPY_SARIF_VERSION=0.8.0
 ARG SARIF_FMT_VERSION=0.8.0
-ARG CARGO_NEXTEST_VERSION=0.9.146
-ARG CARGO_LLVM_COV_VERSION=0.9.1
+ARG CARGO_NEXTEST_VERSION=0.9.154
+ARG CARGO_LLVM_COV_VERSION=0.9.4
 # Install C/C++ toolchain and development libraries
 # DL3018: version pinning is at the OS level (inherited alpine:3.24 base)
 # hadolint ignore=DL3018
@@ -23,11 +24,12 @@ ENV CARGO_HOME=/usr/local/cargo \
     PATH=/usr/local/cargo/bin:$PATH
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN curl -sSf https://sh.rustup.rs \
-    | sh -s -- -y --no-modify-path --default-toolchain stable --profile minimal \
+    | sh -s -- -y --no-modify-path --default-toolchain "${RUST_TOOLCHAIN}" --profile minimal \
         --component clippy --component rustfmt --component llvm-tools-preview
 
 # Install cargo-audit and cargo-deny
-RUN cargo install cargo-audit cargo-deny --locked && \
+RUN cargo install cargo-audit --version 0.22.2 --locked && \
+    cargo install cargo-deny --version 0.22.3 --locked && \
     rm -rf "${CARGO_HOME}/registry" "${CARGO_HOME}/git"
 
 # Build native SARIF tools separately to preserve the audit/deny cache layer.

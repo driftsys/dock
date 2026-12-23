@@ -35,7 +35,7 @@ jobs:
 
 ## Dependency management
 
-`uv` and `uvx` are pinned to `0.12.22`; Ruff is pinned to `0.16.10`. Their
+`uv` and `uvx` are pinned to `0.13.17`; Ruff is pinned to `0.17.8`. Their
 binaries are copied from Astral's official multiarch images. The system Python
 and pip remain installed, without pip modifying distribution packages.
 `UV_VERSION` and `RUFF_VERSION` are build arguments.
@@ -66,7 +66,7 @@ print(requests.get("https://example.com", timeout=30).status_code)
 
 Run the script with `uv run script.py`. `uvx` runs a tool in an isolated
 environment; pin the package version, for example
-`uvx --from ruff==0.16.10 ruff --version`.
+`uvx --from ruff==0.17.8 ruff --version`.
 
 ## GitLab reporting
 

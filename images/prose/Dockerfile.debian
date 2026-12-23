@@ -19,8 +19,8 @@ SHELL ["/bin/bash", "-eo", "pipefail", "-c"]
 # ---------------------------------------------------------------------------
 # Tool versions (pinned for reproducibility)
 # ---------------------------------------------------------------------------
-ARG VALE_VERSION=3.24.0
-ARG TYPOS_VERSION=1.50.3
+ARG VALE_VERSION=3.28.1
+ARG TYPOS_VERSION=1.52.2
 ARG HARPER_VERSION=2.12.0
 
 # Vale style pack versions

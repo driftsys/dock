@@ -57,6 +57,9 @@ run_image_tests() {
       *-debian) tag="${REGISTRY}:${image}" ;;
       *)        tag="${REGISTRY}:${image}-alpine" ;;
     esac
+    if [[ -n "${EXPECTED_DOCK_VERSION:-}" ]]; then
+        bash "$TESTS_DIR/check-image-version.sh" "$tag" "$EXPECTED_DOCK_VERSION" "${tag##*:}" >&2
+    fi
     echo "=== Testing ${tag} ==="
 
     # shellcheck disable=SC2086

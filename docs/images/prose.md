@@ -80,8 +80,8 @@ jobs:
 
 | Argument                  | Default  | Description                   |
 | ------------------------- | -------- | ----------------------------- |
-| `VALE_VERSION`            | `3.24.0` | vale release to install       |
-| `TYPOS_VERSION`           | `1.50.3` | typos release to install      |
+| `VALE_VERSION`            | `3.28.1` | vale release to install       |
+| `TYPOS_VERSION`           | `1.52.2` | typos release to install      |
 | `HARPER_VERSION`          | `2.12.0` | harper-cli release to install |
 | `VALE_MICROSOFT_VERSION`  | `0.15.1` | Microsoft style pack release  |
 | `VALE_GOOGLE_VERSION`     | `0.7.1`  | Google style pack release     |

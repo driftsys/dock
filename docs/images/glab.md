@@ -10,7 +10,7 @@ selects Alpine. All core and Deno tools remain available.
 | --------------- | ------- | ----------------------- | --------------------------------- |
 | glab            | 1.120.0 | Official release binary | GitLab CLI and API                |
 | sarif-converter | 0.9.4   | Official static binary  | Code Quality and SAST             |
-| reviewdog       | 0.21.2  | Official static binary  | Diff filtering and MR discussions |
+| reviewdog       | 0.21.3  | Official static binary  | Diff filtering and MR discussions |
 | tap2junit       | 1.0.0   | Local Deno script       | TAP 13 to JUnit                   |
 
 `GLAB_VERSION`, `SARIF_CONVERTER_VERSION`, and `REVIEWDOG_VERSION` are build
@@ -96,7 +96,7 @@ review:
       exit "$status"
 ```
 
-reviewdog 0.21.2 uses `-fail-level`, supports one SARIF document per invocation,
+reviewdog 0.21.3 uses `-fail-level`, supports one SARIF document per invocation,
 and computes the MR diff locally using GitLab's target-branch information. Fetch
 target history as above. It reads `CI_API_V4_URL` for the GitLab API. Set
 `GITLAB_HOST` explicitly for glab on self-managed GitLab, including the port
@@ -122,4 +122,4 @@ read-only. Deno's inherited `DENO_CERT` follows the same bundle.
 
 Upstream references: [glab](https://docs.gitlab.com/cli/),
 [SARIF converter](https://gitlab.com/ignis-build/sarif-converter), and
-[reviewdog](https://github.com/reviewdog/reviewdog/tree/v0.21.2).
+[reviewdog](https://github.com/reviewdog/reviewdog/tree/v0.21.3).

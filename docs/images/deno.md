@@ -19,7 +19,7 @@ Deno runtime. Inherits all `:core` tools.
 | npx  | TypeScript shim     | Run npm packages via `deno run -A npm:<pkg>` |
 | npm  | TypeScript shim     | Delegates supported npm commands to Deno     |
 
-Deno 2.9.3 is downloaded from the official LTS distribution at `dl.deno.land`.
+Deno 2.9.9 is downloaded from the official LTS distribution at `dl.deno.land`.
 The Alpine build takes bundled glibc libraries from the official `denoland/deno`
 image and patches the LTS binary to use those libraries. The version is
 controlled by the `DENO_VERSION` build argument.
@@ -62,7 +62,7 @@ jobs:
 
 | Argument       | Default | Description                 |
 | -------------- | ------- | --------------------------- |
-| `DENO_VERSION` | `2.9.3` | Deno LTS release to install |
+| `DENO_VERSION` | `2.9.9` | Deno LTS release to install |
 
 ## Approximate size
 

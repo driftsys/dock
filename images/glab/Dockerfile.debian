@@ -5,7 +5,7 @@ FROM dock-deno
 ARG VERSION=dev
 ARG GLAB_VERSION=1.120.0
 ARG SARIF_CONVERTER_VERSION=0.9.4
-ARG REVIEWDOG_VERSION=0.21.2
+ARG REVIEWDOG_VERSION=0.21.3
 
 # glab: official static GitLab CLI release.
 RUN case "$(uname -m)" in \

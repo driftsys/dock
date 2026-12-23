@@ -3,6 +3,7 @@
 FROM dock-android
 
 ARG VERSION=dev
+ARG RUST_TOOLCHAIN=stable-2026-11-27
 ARG NDK_VERSION=30.0.16248370
 ARG CMAKE_VERSION=4.1.2
 
@@ -32,14 +33,14 @@ ENV CARGO_HOME=/usr/local/cargo \
     RUSTUP_HOME=/usr/local/rustup \
     PATH=/usr/local/cargo/bin:$PATH
 RUN curl -sSf https://sh.rustup.rs \
-    | sh -s -- -y --no-modify-path --default-toolchain stable \
+    | sh -s -- -y --no-modify-path --default-toolchain "${RUST_TOOLCHAIN}" \
         --component clippy --component rustfmt \
  && rustup target add \
     aarch64-linux-android \
     armv7-linux-androideabi \
     x86_64-linux-android \
     i686-linux-android \
- && cargo install cargo-ndk --locked
+ && cargo install cargo-ndk --version 4.1.2 --locked
 
 # Point Cargo at the system CA bundle for corporate CA support.
 ENV CARGO_HTTP_CAINFO=/etc/ssl/certs/ca-certificates.crt

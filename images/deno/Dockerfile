@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Stage 1: grab the Deno binary from the official Alpine image (musl-compatible)
-ARG DENO_VERSION=2.9.3
+ARG DENO_VERSION=2.9.9
 FROM denoland/deno:alpine-${DENO_VERSION} AS deno-bin
 
 USER 0
@@ -29,7 +29,7 @@ USER 1000
 FROM dock-core
 
 ARG VERSION=dev
-ARG DENO_VERSION=2.9.3
+ARG DENO_VERSION=2.9.9
 # Copy Deno binary and its bundled glibc runtime from the official Alpine image.
 # Since Deno 2.8.x the official Alpine image places glibc in /usr/local/lib/glibc/
 # and patches the binary's RPATH with patchelf. The dynamic linker lives at
