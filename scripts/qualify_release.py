@@ -1,4 +1,5 @@
 """Qualify native Bake outputs and promote only verified image indexes."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -132,13 +133,14 @@ def qualify(version, arch):
 
 
 def existing(ref):
-    result = subprocess.run([*INSPECT, ref, "--format", "{{json .Manifest}}"],
-                            capture_output=True, text=True)
+    # Formatted inspection also downloads platform manifests on Docker Hub.
+    result = subprocess.run([*INSPECT, "--raw", ref], capture_output=True)
     if result.returncode == 0:
-        return digest(json.loads(result.stdout)["digest"])
-    if "manifest unknown" in result.stderr.lower() or ref + ": not found" in result.stderr:
+        return "sha256:" + hashlib.sha256(result.stdout).hexdigest()
+    error = result.stderr.decode(errors="replace")
+    if "manifest unknown" in error.lower() or ref + ": not found" in error:
         return None
-    raise RuntimeError(result.stderr)
+    raise RuntimeError(error)
 
 
 def promote(version):

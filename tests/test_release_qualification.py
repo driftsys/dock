@@ -1,5 +1,7 @@
 """Release qualification controls using real Bake definitions and fake registries."""
+import hashlib
 import os
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -7,6 +9,19 @@ import qualify_release as release
 
 
 class QualificationTests(unittest.TestCase):
+    def test_lookup_hashes_unmodified_index_bytes_without_platform_downloads(self):
+        ref = "docker.io/driftsys/dock:core"
+        raw = b'{ "schemaVersion": 2, "manifests": [] }\n'
+        with patch.object(subprocess, "run") as call:
+            call.return_value = subprocess.CompletedProcess([], 0, raw, b"")
+            self.assertEqual(release.existing(ref), "sha256:" + hashlib.sha256(raw).hexdigest())
+            call.assert_called_once_with([*release.INSPECT, "--raw", ref], capture_output=True)
+            call.return_value = subprocess.CompletedProcess([], 1, b"", b"429 Too Many Requests")
+            with self.assertRaisesRegex(RuntimeError, "429"):
+                release.existing(ref)
+            call.return_value = subprocess.CompletedProcess([], 1, b"", (ref + ": not found").encode())
+            self.assertIsNone(release.existing(ref))
+
     def test_partial_versions_cannot_collide_with_android_aliases(self):
         for version in ("30", "37.2", "01.2.3", "1.2.3-dev"):
             with self.assertRaises(ValueError):
@@ -200,10 +215,10 @@ class QualificationTests(unittest.TestCase):
     def test_registry_absence_requires_explicit_response(self):
         with patch.object(release.subprocess, "run") as run:
             run.return_value.returncode = 1
-            run.return_value.stderr = "ERROR: repo:tag: not found"
+            run.return_value.stderr = b"ERROR: repo:tag: not found"
             self.assertIsNone(release.existing("repo:tag"))
             for error in ("unauthorized", "connection reset", "other: not found"):
-                run.return_value.stderr = error
+                run.return_value.stderr = error.encode()
                 with self.assertRaises(RuntimeError):
                     release.existing("repo:tag")
 
