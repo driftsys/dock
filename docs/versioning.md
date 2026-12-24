@@ -140,7 +140,8 @@ tested indexes and platform digests.
 
 The merge job verifies all versioned indexes before promoting floating tags. If
 a promotion fails, rerun failed jobs in the original run to reuse the accepted
-artifacts. Matching versioned images are reused. Investigate any conflicting
+artifacts. Matching versioned images are reused. Each registry skips floating
+tags that already point to the verified index. Investigate any conflicting
 version tag and cut a new version for a different build. Registry updates are
 sequential, so an interrupted promotion can leave a mixture of old and new
 aliases. Consumers can use their last verified digest throughout recovery.

@@ -154,7 +154,7 @@ python3() { echo "$GITHUB_SHA $*" >> calls; }
                 release.promote("1.2.3")
             run.assert_not_called()
             primary, mirror = "sha256:" + "7" * 64, "sha256:" + "8" * 64
-            existing.side_effect = [None, mirror, None, primary, mirror, primary, mirror]
+            existing.side_effect = [None, mirror, None, primary, mirror, None, primary, index, mirror]
             platforms.side_effect = [valid, valid, valid]
             release.promote("1.2.3")
             self.assertEqual(run.call_count, 3)
@@ -165,10 +165,47 @@ python3() { echo "$GITHUB_SHA $*" >> calls; }
                 (*release.CREATE, "-t", registry + ":core", registry + "@" + verified)
                 for registry, verified in zip(release.REGISTRIES, (primary, mirror))])
 
-            existing.side_effect = [index, index, index, index, child]
+            existing.side_effect = [index, index, index, index, child, child]
             platforms.side_effect = [valid] * 4
             with self.assertRaisesRegex(RuntimeError, "Promotion failed"):
                 release.promote("1.2.3")
+
+    def test_retry_skips_only_matching_aliases_in_each_registry(self):
+        primary, mirror = release.REGISTRIES
+        first, second, proof, index, mirror_index = ["sha256:" + letter * 64 for letter in "abcde"]
+        records = [json.dumps(dict(version="1.2.3", revision="head",
+                   targets={"core": dict(index=index, child=child, attestation=proof)}))
+                   for child in (first, second)]
+        valid = {"amd64": (first, proof), "arm64": (second, proof)}
+        stale = mirror + ":core-alpine"
+        refs = {repo + ":" + name + suffix: digest
+                for repo, digest in ((primary, index), (mirror, mirror_index))
+                for name in ("core", "core-alpine") for suffix in ("", "-1.2.3")}
+        refs[stale] = index
+
+        def publish(*args):
+            self.assertEqual(args, (*release.CREATE, "-t", stale, mirror + "@" + mirror_index))
+            refs[stale] = mirror_index
+
+        with (patch.dict(os.environ, GITHUB_SHA="head"),
+              patch.object(release, "check_latest"),
+              patch.object(release, "aliases", return_value={"core": ["core", "core-alpine"]}),
+              patch.object(Path, "read_text", side_effect=records * 3),
+              patch.object(release, "existing", side_effect=refs.__getitem__) as lookup,
+              patch.object(release, "platforms", return_value=valid),
+              patch.object(release, "run", side_effect=publish) as run):
+            release.promote("1.2.3")
+            run.assert_called_once()
+            self.assertEqual({call.args[0] for call in lookup.call_args_list}, set(refs))
+            run.reset_mock()
+            release.promote("1.2.3")
+            run.assert_not_called()
+
+            refs[stale] = index
+            run.side_effect = None
+            with self.assertRaisesRegex(RuntimeError, "Promotion failed"):
+                release.promote("1.2.3")
+            run.assert_called_once_with(*release.CREATE, "-t", stale, mirror + "@" + mirror_index)
 
     def test_candidate_suffix_required_before_push(self):
         targets = {str(i): {"tags": ["repo:test-candidate-1-2-amd64"], "platforms": ["linux/amd64"]}
