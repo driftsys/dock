@@ -1,0 +1,55 @@
+name: Recover Dock 0.8.0
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: dock-release
+  queue: max
+
+permissions:
+  actions: read
+  contents: read
+  packages: write
+
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: 0.8.0
+      REVISION: 95fa44d16c4429e20020570d42e331e0b7677e86
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51548953975
+          artifact-ids: 17755405259,17754163044
+          merge-multiple: true
+          path: qualification
+
+      - name: Check release inputs
+        run: |
+          test "$(git ls-remote origin 'refs/tags/v0.8.0^{}' | cut -f1)" = "$REVISION"
+          test "$(git rev-parse HEAD:docker-bake.hcl)" = 21604d32145f563be4416caba6619057cd98c6bd
+          cp qualification/accepted-{amd64,arm64}.json .
+          sha256sum -c <<'HASHES'
+          388caae4abad93732698a24cb7079a91a47a5f4d87b4b1917167f806b949e2b7  accepted-amd64.json
+          8245e383fb48c8028ca211e1601093bf51feb98486afb14e68eff0f1a70a2e65  accepted-arm64.json
+          HASHES
+
+      - uses: docker/login-action@v4.3.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/login-action@v4.3.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Resume promotion of the tested indexes
+        run: GITHUB_SHA="$REVISION" python3 scripts/qualify_release.py promote

@@ -1,12 +1,84 @@
 """Release qualification controls using real Bake definitions and fake registries."""
+import hashlib
+import json
 import os
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import qualify_release as release
 
 
 class QualificationTests(unittest.TestCase):
+    def test_recovery_requires_original_release_inputs(self):
+        workflow = Path(__file__).resolve().parents[1] / ".github/workflows/recover-080.yml"
+        config = json.loads(subprocess.check_output(["yq", "-o=json", ".", workflow]))
+        self.assertEqual(list(config["on"]), ["workflow_dispatch"])
+        self.assertEqual(config["concurrency"]["group"], "dock-release")
+        job = config["jobs"]["recover"]
+        self.assertEqual(job["if"], "github.ref == 'refs/heads/main'")
+        revision = "95fa44d16c4429e20020570d42e331e0b7677e86"
+        self.assertEqual(job["env"], {"REVISION": revision, "VERSION": "0.8.0"})
+        _, download, gate, _, _, promote = job["steps"]
+        self.assertEqual(download["with"]["run-id"], 51548953975)
+        self.assertEqual(download["with"]["artifact-ids"], "17755405259,17754163044")
+        self.assertEqual(promote["run"], 'GITHUB_SHA="$REVISION" python3 scripts/qualify_release.py promote')
+        # Both steps must retain the default success condition and fail on errors.
+        for step in (gate, promote):
+            self.assertEqual(set(step), {"name", "run"})
+        script = gate["run"]
+        # Substitute small fixtures for the two exact report hashes.
+        reports = {
+            "amd64": "388caae4abad93732698a24cb7079a91a47a5f4d87b4b1917167f806b949e2b7",
+            "arm64": "8245e383fb48c8028ca211e1601093bf51feb98486afb14e68eff0f1a70a2e65",
+        }
+        for arch, checksum in reports.items():
+            self.assertIn(checksum, script)
+            script = script.replace(checksum, hashlib.sha256(arch.encode()).hexdigest())
+        stub = """
+git() {
+    case "$*" in
+        'ls-remote origin refs/tags/v0.8.0^{}') echo "$TAG" ;;
+        'rev-parse HEAD:docker-bake.hcl') echo "$BLOB" ;;
+        *) return 1 ;;
+    esac
+}
+sha256sum() { shasum -a 256 "$@"; }
+python3() { echo "$GITHUB_SHA $*" >> calls; }
+"""
+        for case in ("valid", "tag", "bake", "amd64", "arm64"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
+                inputs = Path(tmp) / download["with"]["path"]
+                inputs.mkdir()
+                for arch in reports:
+                    (inputs / f"accepted-{arch}.json").write_text("wrong" if case == arch else arch)
+                env = dict(os.environ, **job["env"], TAG="wrong" if case == "tag" else revision,
+                           BLOB="wrong" if case == "bake" else "21604d32145f563be4416caba6619057cd98c6bd")
+                commands = stub + script + "\n" + promote["run"]
+                result = subprocess.run(["bash", "-ec", commands], cwd=tmp, env=env,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, case == "valid", result.stderr)
+                calls = Path(tmp) / "calls"
+                if case == "valid":
+                    self.assertEqual(calls.read_text(), f"{revision} scripts/qualify_release.py promote\n")
+                else:
+                    self.assertFalse(calls.exists())
+
+    def test_lookup_hashes_unmodified_index_bytes_without_platform_downloads(self):
+        ref = "docker.io/driftsys/dock:core"
+        raw = b'{ "schemaVersion": 2, "manifests": [] }\n'
+        with patch.object(subprocess, "run") as call:
+            call.return_value = subprocess.CompletedProcess([], 0, raw, b"")
+            self.assertEqual(release.existing(ref), "sha256:" + hashlib.sha256(raw).hexdigest())
+            call.assert_called_once_with([*release.INSPECT, "--raw", ref], capture_output=True)
+            call.return_value = subprocess.CompletedProcess([], 1, b"", b"429 Too Many Requests")
+            with self.assertRaisesRegex(RuntimeError, "429"):
+                release.existing(ref)
+            call.return_value = subprocess.CompletedProcess([], 1, b"", (ref + ": not found").encode())
+            self.assertIsNone(release.existing(ref))
+
     def test_partial_versions_cannot_collide_with_android_aliases(self):
         for version in ("30", "37.2", "01.2.3", "1.2.3-dev"):
             with self.assertRaises(ValueError):
@@ -200,10 +272,10 @@ class QualificationTests(unittest.TestCase):
     def test_registry_absence_requires_explicit_response(self):
         with patch.object(release.subprocess, "run") as run:
             run.return_value.returncode = 1
-            run.return_value.stderr = "ERROR: repo:tag: not found"
+            run.return_value.stderr = b"ERROR: repo:tag: not found"
             self.assertIsNone(release.existing("repo:tag"))
             for error in ("unauthorized", "connection reset", "other: not found"):
-                run.return_value.stderr = error
+                run.return_value.stderr = error.encode()
                 with self.assertRaises(RuntimeError):
                     release.existing("repo:tag")
 

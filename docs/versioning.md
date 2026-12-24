@@ -144,3 +144,12 @@ artifacts. Matching versioned images are reused. Investigate any conflicting
 version tag and cut a new version for a different build. Registry updates are
 sequential, so an interrupted promotion can leave a mixture of old and new
 aliases. Consumers can use their last verified digest throughout recovery.
+
+Digest checks hash the exact index bytes. Formatted inspection also downloads
+platform manifests and can exhaust the Docker Hub pull quota during promotion.
+
+For 0.8.0 only, the original workflow exhausted that quota after both builds
+passed. The manual Recover Dock 0.8.0 workflow on main checks the original tag,
+Bake file and qualification reports from run 51548953975 before resuming
+promotion. It does not publish release notes. Verify both registries before
+publishing the tool table from the tagged release workflow.
