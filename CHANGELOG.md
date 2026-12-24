@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.8.0] (2026-12-24)
+
+### Features
+
+- Update Node.js to 24.22.3 and Deno to 2.9.9. Pin Rust to the stable channel
+  dated 2026-11-27 and update the CI tools ([#117]).
+- Test release candidates by digest on each supported architecture and verify
+  versioned indexes on both registries before updating floating tags ([#118]).
+
+### Bug Fixes
+
+- Pass the release version to Dockerfiles through Bake so image labels and
+  manifests report the release version ([#117]).
+
+[0.8.0]: https://github.com/driftsys/dock/compare/v0.7.0...v0.8.0
+[#118]: https://github.com/driftsys/dock/pull/118
+[#117]: https://github.com/driftsys/dock/pull/117
+
 ## [0.7.0] (2026-10-17)
 
 ### Features
