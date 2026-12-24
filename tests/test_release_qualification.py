@@ -25,7 +25,9 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(download["with"]["run-id"], 51548953975)
         self.assertEqual(download["with"]["artifact-ids"], "17755405259,17754163044")
         self.assertEqual(promote["run"], 'GITHUB_SHA="$REVISION" python3 scripts/qualify_release.py promote')
-        self.assertEqual(set(gate), {"name", "run"})
+        # Both steps must retain the default success condition and fail on errors.
+        for step in (gate, promote):
+            self.assertEqual(set(step), {"name", "run"})
         script = gate["run"]
         # Substitute small fixtures for the two exact report hashes.
         reports = {
@@ -44,6 +46,7 @@ git() {
     esac
 }
 sha256sum() { shasum -a 256 "$@"; }
+python3() { echo "$GITHUB_SHA $*" >> calls; }
 """
         for case in ("valid", "tag", "bake", "amd64", "arm64"):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
@@ -53,9 +56,15 @@ sha256sum() { shasum -a 256 "$@"; }
                     (inputs / f"accepted-{arch}.json").write_text("wrong" if case == arch else arch)
                 env = dict(os.environ, **job["env"], TAG="wrong" if case == "tag" else revision,
                            BLOB="wrong" if case == "bake" else "21604d32145f563be4416caba6619057cd98c6bd")
-                result = subprocess.run(["bash", "-ec", stub + script], cwd=tmp, env=env,
+                commands = stub + script + "\n" + promote["run"]
+                result = subprocess.run(["bash", "-ec", commands], cwd=tmp, env=env,
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode == 0, case == "valid", result.stderr)
+                calls = Path(tmp) / "calls"
+                if case == "valid":
+                    self.assertEqual(calls.read_text(), f"{revision} scripts/qualify_release.py promote\n")
+                else:
+                    self.assertFalse(calls.exists())
 
     def test_lookup_hashes_unmodified_index_bytes_without_platform_downloads(self):
         ref = "docker.io/driftsys/dock:core"
