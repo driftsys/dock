@@ -185,8 +185,11 @@ def promote(version):
         promotions.append((alias, pinned))
     check_latest(version)
     for alias, pinned in promotions:
+        expected_index = pinned.split("@")[1]
+        if existing(alias) == expected_index:
+            continue
         run(*CREATE, "-t", alias, pinned)
-        if existing(alias) != pinned.split("@")[1]:
+        if existing(alias) != expected_index:
             raise RuntimeError(f"Promotion failed for {alias}")
 
 
